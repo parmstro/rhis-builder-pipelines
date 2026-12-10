@@ -1,0 +1,40 @@
+---
+# Assign a host to a lifecycle environment and content view in Satellite,
+# then trigger a package update on the host.
+
+- name: "Assign content view and lifecycle environment - {{ target_hostname }}"
+  redhat.satellite.host:
+    username: "{{ satellite_username | default(omit) }}"
+    password: "{{ satellite_password | default(omit) }}"
+    use_gssapi: "{{ satellite_use_gssapi | default(omit) }}"
+    server_url: "{{ satellite_url }}"
+    organization: "{{ satellite_organization }}"
+    name: "{{ target_hostname }}"
+    lifecycle_environment: "{{ target_lifecycle_environment }}"
+    content_view: "{{ target_content_view }}"
+    validate_certs: "{{ satellite_validate_certs }}"
+    state: present
+  register: assignment_result
+
+- name: "Assignment result for {{ target_hostname }}"
+  ansible.builtin.debug:
+    var: assignment_result
+
+- name: "Refresh subscription-manager on {{ target_hostname }}"
+  when: assignment_result.changed
+  redhat.satellite.job_invocation:
+    username: "{{ satellite_username | default(omit) }}"
+    password: "{{ satellite_password | default(omit) }}"
+    use_gssapi: "{{ satellite_use_gssapi | default(omit) }}"
+    server_url: "{{ satellite_url }}"
+    job_template: "Run Command - Ansible Default"
+    search_query: "name ^ ({{ target_hostname }})"
+    inputs:
+      command: "subscription-manager refresh"
+    validate_certs: "{{ satellite_validate_certs }}"
+  register: refresh_result
+
+- name: "Refresh result for {{ target_hostname }}"
+  when: assignment_result.changed
+  ansible.builtin.debug:
+    var: refresh_result
